@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Will n8n fit on my VPS? RAM check from a measured install</title>
+<meta name="description" content="Pick your VPS RAM, your n8n workload and what runs next to it: see the RAM left, from n8n 2.35.7 memory measured under 1,310 real executions on 19 and 20 November 2026.">
+<link rel="canonical" href="https://ricco020.github.io/n8n-ram-check/">
+<style>
+:root{--bg:#f4efe6;--panel:#fffaf1;--ink:#1d1a16;--mute:#6b6257;--line:#d9cfbf;--fit:#2f8f5b;--tight:#c98a12;--no:#c2412d;--acc:#9c3d12}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Georgia,"Iowan Old Style",serif}
+main{max-width:780px;margin:0 auto;padding:28px 18px 56px}
+h1{font:700 1.9rem/1.15 "Courier New",monospace;margin:0 0 10px}
+h2{font:700 1rem "Courier New",monospace;margin:30px 0 8px;color:var(--acc);text-transform:uppercase;letter-spacing:.06em}
+.lead{color:var(--mute)}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;background:var(--panel);border:1px solid var(--line);padding:16px;margin:18px 0}
+label{font:700 .82rem "Courier New",monospace;color:var(--mute);display:block;margin-bottom:4px}
+input,select{width:100%;padding:8px;font:inherit;background:#fff;color:var(--ink);border:1px solid var(--line)}
+#sum{border-left:6px solid var(--acc);background:var(--panel);padding:12px 16px;margin:14px 0;font-size:1.05rem}
+#sum b.fit{color:var(--fit)}#sum b.tight{color:var(--tight)}#sum b.no{color:var(--no)}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th,td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
+th{font:700 .8rem "Courier New",monospace;color:var(--mute)}
+td.n{text-align:right;white-space:nowrap}
+.bar{height:14px;background:#e8dfd0;border:1px solid var(--line);display:flex;margin-top:6px}
+.bar span{display:block;height:100%}
+a{color:var(--acc)}
+small,.src{color:var(--mute);font-size:.88rem}
+code{font-family:"Courier New",monospace;background:#efe6d6;padding:1px 4px}
+.wrap{overflow-x:auto}
+</style>
+</head>
+<body>
+<main>
+<h1>Will n8n fit on my VPS?</h1>
+<p class="lead">Every n8n figure below was measured, not copied from the docs: n8n 2.35.7 installed with npm on a VPS, default SQLite and task runner, 1,310 executions sent through a Webhook + Code workflow, memory of the main process and the runner sampled every 0.3 s. Pick your plan and what runs next to n8n: the checker adds it up in your browser.</p>
+
+<form id="f" onsubmit="return false">
+<div><label for="ram">VPS RAM (GB)</label><select id="ram"><option>1</option><option selected>2</option><option>4</option><option>8</option><option>16</option></select></div>
+<div><label for="load">n8n workload</label><select id="load">
+<option value="0">Mostly idle, schedules (555 MB)</option>
+<option value="1">Webhooks one at a time (656 MB)</option>
+<option value="2" selected>10 webhooks in parallel (780 MB)</option>
+<option value="3">Heavy Code nodes x10 (763 MB)</option>
+<option value="4">First start, migrations (849 MB)</option></select></div>
+<div><label for="db">Database</label><select id="db"><option value="0">SQLite (inside n8n)</option><option value="43">PostgreSQL 16, idle (43 MB)</option></select></div>
+<div><label for="px">Reverse proxy</label><select id="px"><option value="0">None</option><option value="86">Caddy 2.6 (86 MB)</option></select></div>
+<div><label for="other">Other apps (MB)</label><input id="other" type="number" min="0" step="50" value="0"></div>
+<div><label for="os">Kept for Linux (MB)</label><input id="os" type="number" min="0" step="50" value="300"></div>
+</form>
+
+<div id="sum" aria-live="polite"></div>
+<div class="bar" id="bar" aria-hidden="true"></div>
+<p class="src">Bar: <span style="color:#6b6257">Linux</span>, <span style="color:#9c3d12">n8n</span>, <span style="color:#3d6f9c">database, proxy, other</span>, then free RAM. Verdict: comfortable = at least 1 GB free, tight = less than 1 GB free (add swap), no = not enough RAM.</p>
+
+<h2>The measurements behind it</h2>
+<div class="wrap"><table>
+<thead><tr><th>Situation (n8n 2.35.7, Node.js 22.22.2, SQLite)</th><th>Executions</th><th>Throughput</th><th>RAM, main + runner</th></tr></thead>
+<tbody>
+<tr><td>Idle, 37 s after start (20 Nov)</td><td class="n">0</td><td class="n">n/a</td><td class="n">555 MB</td></tr>
+<tr><td>Webhook + Code, one at a time</td><td class="n">100</td><td class="n">13.5 /s</td><td class="n">peak 656 MB</td></tr>
+<tr><td>Webhook + Code, 10 in parallel</td><td class="n">1,000</td><td class="n">26.5 /s</td><td class="n">peak 780 MB</td></tr>
+<tr><td>Heavy Code node (5M-step loop), 10 in parallel</td><td class="n">200</td><td class="n">33.1 /s</td><td class="n">peak 763 MB</td></tr>
+<tr><td>Idle, first start with database migrations (19 Nov)</td><td class="n">0</td><td class="n">n/a</td><td class="n">849 MB</td></tr>
+</tbody></table></div>
+<p>PostgreSQL and Caddy are read on the same server on 29 November 2026 with <code>ps -o rss</code>: PostgreSQL 16.15 at idle with its default configuration (7 processes, 43 MB summed, shared memory counted in each, so an upper figure) and Caddy 2.6.2 serving 42 site blocks (86 MB). A Caddy that serves only n8n will most likely use less.</p>
+<p>Full write-up with the method, the 1 GB vs 2 GB chart, disk use (about 9 KB per execution) and VPS prices: <a href="https://selfhostlab.org/n8n-self-hosted-requirements/">n8n self-hosted requirements, measured under load (selfhostlab.org)</a>. Raw CSV and the load script: <a href="https://gitlab.com/ler.eric/n8n-vps-benchmark">gitlab.com/ler.eric/n8n-vps-benchmark</a>.</p>
+
+<h2>Limits</h2>
+<p>npm install, not the Docker image (container overhead not measured). One workflow: many active workflows with polling triggers raise idle memory. Queue mode and Redis were not tested and are not offered here. The test host had 8 vCPU, so a 1 vCPU plan will run the same load more slowly, and that was not measured.</p>
+<p><small>Made by <a href="https://ricco020.github.io/">ricco020</a>. No tracking, no cookies.</small></p>
+</main>
+<script>
+const N=[555,656,780,763,849];
+const $=id=>document.getElementById(id);
+function run(){
+ const ram=+$("ram").value*1024, n8n=N[+$("load").value], db=+$("db").value, px=+$("px").value,
+  other=Math.max(0,+$("other").value||0), os=Math.max(0,+$("os").value||0);
+ const used=os+n8n+db+px+other, free=ram-used;
+ const v=free>=1024?"fit":(free>=0?"tight":"no");
+ const word=v==="fit"?"Comfortable":v==="tight"?"Tight":"Does not fit";
+ const need=Math.ceil((used+1024)/1024);
+ const sizes=[1,2,4,8,16,32], rec=sizes.find(s=>s>=need)||need;
+ $("sum").innerHTML=`<b class="${v}">${word}.</b> ${(used/1024).toFixed(2)} GB used of ${ram/1024} GB, `+
+  (free>=0?`${(free/1024).toFixed(2)} GB free.`:`short by ${(-free/1024).toFixed(2)} GB.`)+
+  (v==="fit"?"":` For at least 1 GB of headroom, pick a ${rec} GB plan.`);
+ const p=x=>Math.max(0,Math.min(100,x/Math.max(ram,used)*100)).toFixed(1)+"%";
+ $("bar").innerHTML=`<span style="width:${p(os)};background:#6b6257"></span><span style="width:${p(n8n)};background:#9c3d12"></span><span style="width:${p(db+px+other)};background:#3d6f9c"></span>`;
+}
+$("f").addEventListener("input",run); run();
+</script>
+</body>
+</html>
